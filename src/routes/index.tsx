@@ -5,10 +5,13 @@ import { Suspense, lazy, useEffect, useState } from "react";
 
 import { PositionCard } from "@/components/PositionCard";
 import { PositionForm } from "@/components/PositionForm";
+import { WalletBoundary } from "@/components/WalletBoundary";
 import { Button } from "@/components/ui/button";
 import { formatUsd } from "@/lib/format";
+import { createId } from "@/lib/id";
 import { REFRESH_MS, fetchPrices } from "@/lib/prices";
 import { ASSETS, type Position } from "@/lib/risk";
+import { readStorage, writeStorage } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
 const TITLE = "Liquidation Radar — Risk dashboard for Solana perps";
@@ -50,10 +53,11 @@ function isPosition(value: unknown): value is Position {
 function usePositions() {
   const [positions, setPositions] = useState<Position[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [saved, setSaved] = useState(true);
 
   useEffect(() => {
     try {
-      const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+      const saved: unknown = JSON.parse(readStorage(STORAGE_KEY) ?? "[]");
       if (Array.isArray(saved)) setPositions(saved.filter(isPosition));
     } catch {
       // Unreadable saved data: start fresh.
@@ -62,21 +66,27 @@ function usePositions() {
   }, []);
 
   useEffect(() => {
-    if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify(positions));
+    if (loaded) setSaved(writeStorage(STORAGE_KEY, JSON.stringify(positions)));
   }, [positions, loaded]);
 
   return {
     positions,
     loaded,
+    saved,
     add: (position: Omit<Position, "id">) =>
-      setPositions((current) => [{ ...position, id: crypto.randomUUID() }, ...current]),
+      setPositions((current) => [{ ...position, id: createId() }, ...current]),
     remove: (id: string) => setPositions((current) => current.filter((p) => p.id !== id)),
   };
 }
 
 function WalletPlaceholder() {
   return (
-    <Button variant="outline" className="glass rounded-full bg-card" disabled>
+    <Button
+      variant="outline"
+      className="glass rounded-full bg-card"
+      disabled
+      data-placeholder="true"
+    >
       <Wallet />
       Connect wallet
     </Button>
@@ -84,7 +94,7 @@ function WalletPlaceholder() {
 }
 
 function Index() {
-  const { positions, loaded, add, remove } = usePositions();
+  const { positions, loaded, saved, add, remove } = usePositions();
   const { data, isError } = useQuery({
     queryKey: ["prices"],
     queryFn: fetchPrices,
@@ -113,11 +123,13 @@ function Index() {
             <h1 className="text-lg font-bold tracking-tight sm:text-xl">Liquidation Radar</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <ClientOnly fallback={<WalletPlaceholder />}>
-              <Suspense fallback={<WalletPlaceholder />}>
-                <WalletConnect />
-              </Suspense>
-            </ClientOnly>
+            <WalletBoundary>
+              <ClientOnly fallback={<WalletPlaceholder />}>
+                <Suspense fallback={<WalletPlaceholder />}>
+                  <WalletConnect />
+                </Suspense>
+              </ClientOnly>
+            </WalletBoundary>
             <Button asChild className="rounded-full bg-brand font-semibold hover:opacity-90">
               <a href="https://phoenix.trade" target="_blank" rel="noopener noreferrer">
                 Trade on Phoenix
@@ -171,6 +183,12 @@ function Index() {
                 ({positions.length})
               </span>
             </h2>
+            {!saved && (
+              <p role="alert" className="glass rounded-2xl px-4 py-3 text-sm text-muted-foreground">
+                This browser is blocking storage, so positions will be lost when you close or reload
+                the page.
+              </p>
+            )}
             {loaded && positions.length === 0 ? (
               <div className="glass rounded-3xl p-8 text-center">
                 <p className="font-semibold">No positions yet</p>

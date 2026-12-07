@@ -37,3 +37,5 @@ use the editor.
 - Red, yellow and green (`--risk-*` tokens) are for liquidation risk only; use teal/violet for everything else, PnL and errors included. Why: user's design rule.
 - Pin `@solana/web3.js` to 1.x. Why: the wallet adapter packages require it as a peer.
 - The `browser-buffer` plugin in `vite.config.ts` resolves `buffer` to the npm package for the client build; keep it and the `buffer` dependency. Why: the Solana libraries need `Buffer`, and the browser build otherwise stubs it and the page crashes (dev does not show this — check with a production build).
+- Browser storage goes through `src/lib/storage.ts` and IDs through `src/lib/id.ts`; never call `localStorage` or `crypto.randomUUID` directly. Why: phones with blocked storage or older browsers throw, which crashed the whole page.
+- `<WalletConnect />` always renders inside `<WalletBoundary>`. Why: a wallet failure must only disable the wallet button.

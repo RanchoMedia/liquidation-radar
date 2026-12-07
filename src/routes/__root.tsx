@@ -68,6 +68,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             Go home
           </a>
         </div>
+        {/* Shown on purpose: lets us read the failure on a phone, where there is no console. */}
+        <p
+          className="mt-6 break-words font-mono text-xs text-muted-foreground"
+          data-testid="error-detail"
+        >
+          {error instanceof Error ? `${error.name}: ${error.message}` : String(error)}
+        </p>
       </div>
     </div>
   );
@@ -82,9 +89,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Liquidation Radar" },
-      { name: "description", content: "Risk dashboard for Solana perps traders: live prices, liquidation estimates and what-if simulations." },
-            { property: "og:title", content: "Liquidation Radar" },
-      { property: "og:description", content: "Risk dashboard for Solana perps traders: live prices, liquidation estimates and what-if simulations." },
+      {
+        name: "description",
+        content:
+          "Risk dashboard for Solana perps traders: live prices, liquidation estimates and what-if simulations.",
+      },
+      { property: "og:title", content: "Liquidation Radar" },
+      {
+        property: "og:description",
+        content:
+          "Risk dashboard for Solana perps traders: live prices, liquidation estimates and what-if simulations.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

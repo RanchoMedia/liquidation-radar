@@ -1,4 +1,6 @@
-// Browser-only: load this module with React.lazy behind <ClientOnly>.
+// Browser-only: load this module with React.lazy behind <ClientOnly> and <WalletBoundary>.
+import "@/lib/buffer-polyfill";
+
 import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { PhantomWalletAdapter } from "@solana/wallet-adapter-phantom";
 import { WalletProvider, useWallet } from "@solana/wallet-adapter-react";
