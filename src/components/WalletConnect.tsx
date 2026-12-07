@@ -67,16 +67,24 @@ function WalletButton({ error, clearError }: { error: string | null; clearError:
           <DropdownMenuItem
             onSelect={(event) => {
               event.preventDefault();
-              void navigator.clipboard.writeText(address).then(() => {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              });
+              // The clipboard is missing or refused in some mobile browsers; never let that throw.
+              try {
+                void navigator.clipboard
+                  .writeText(address)
+                  .then(() => {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  })
+                  .catch(() => undefined);
+              } catch {
+                // nothing to copy to
+              }
             }}
           >
             {copied ? <Check /> : <Copy />}
             {copied ? "Copied" : "Copy address"}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void disconnect()}>
+          <DropdownMenuItem onSelect={() => void disconnect().catch(() => undefined)}>
             <LogOut />
             Disconnect
           </DropdownMenuItem>
