@@ -36,3 +36,4 @@ use the editor.
 - Wallet code stays in `src/components/WalletConnect.tsx`, loaded with `React.lazy` behind `<ClientOnly>`. Why: the Solana wallet libraries are browser-only and break server rendering.
 - Red, yellow and green (`--risk-*` tokens) are for liquidation risk only; use teal/violet for everything else, PnL and errors included. Why: user's design rule.
 - Pin `@solana/web3.js` to 1.x. Why: the wallet adapter packages require it as a peer.
+- The `browser-buffer` plugin in `vite.config.ts` resolves `buffer` to the npm package for the client build; keep it and the `buffer` dependency. Why: the Solana libraries need `Buffer`, and the browser build otherwise stubs it and the page crashes (dev does not show this — check with a production build).

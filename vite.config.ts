@@ -7,12 +7,29 @@
 // the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { fileURLToPath } from "node:url";
+
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+
+const bufferPackage = fileURLToPath(new URL("./node_modules/buffer/index.js", import.meta.url));
 
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+  },
+  vite: {
+    plugins: [
+      {
+        // The Solana wallet libraries import Node's "buffer". The browser build swaps Node
+        // built-ins for an empty stub, which crashes the page, so serve the npm "buffer"
+        // package to the browser instead. The server keeps Node's own.
+        name: "browser-buffer",
+        enforce: "pre",
+        applyToEnvironment: (environment) => environment.name === "client",
+        resolveId: (id) => (id === "buffer" || id === "node:buffer" ? bufferPackage : null),
+      },
+    ],
   },
 });
