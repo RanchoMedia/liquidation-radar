@@ -1,23 +1,202 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import { ArrowUpRight, Radar, Wallet } from "lucide-react";
+import { Suspense, lazy, useEffect, useState } from "react";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { PositionCard } from "@/components/PositionCard";
+import { PositionForm } from "@/components/PositionForm";
+import { Button } from "@/components/ui/button";
+import { formatUsd } from "@/lib/format";
+import { REFRESH_MS, fetchPrices } from "@/lib/prices";
+import { ASSETS, type Position } from "@/lib/risk";
+import { cn } from "@/lib/utils";
+
+const TITLE = "Liquidation Radar — Risk dashboard for Solana perps";
+const DESCRIPTION =
+  "Track your perps positions with live SOL, BTC and ETH prices, estimated liquidation levels and what-if price simulations.";
+
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: TITLE },
+      { name: "description", content: DESCRIPTION },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESCRIPTION },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+// The wallet libraries only work in the browser, so they load after the page does.
+const WalletConnect = lazy(() => import("@/components/WalletConnect"));
+
+const STORAGE_KEY = "liquidation-radar:positions";
+
+function isPosition(value: unknown): value is Position {
+  if (typeof value !== "object" || value === null) return false;
+  const p = value as Record<string, unknown>;
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    typeof p["id"] === "string" &&
+    ASSETS.some((asset) => asset === p["asset"]) &&
+    (p["side"] === "long" || p["side"] === "short") &&
+    typeof p["entry"] === "number" &&
+    typeof p["size"] === "number" &&
+    typeof p["leverage"] === "number"
+  );
+}
+
+function usePositions() {
+  const [positions, setPositions] = useState<Position[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+      if (Array.isArray(saved)) setPositions(saved.filter(isPosition));
+    } catch {
+      // Unreadable saved data: start fresh.
+    }
+    setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify(positions));
+  }, [positions, loaded]);
+
+  return {
+    positions,
+    loaded,
+    add: (position: Omit<Position, "id">) =>
+      setPositions((current) => [{ ...position, id: crypto.randomUUID() }, ...current]),
+    remove: (id: string) => setPositions((current) => current.filter((p) => p.id !== id)),
+  };
+}
+
+function WalletPlaceholder() {
+  return (
+    <Button variant="outline" className="glass rounded-full bg-card" disabled>
+      <Wallet />
+      Connect wallet
+    </Button>
+  );
+}
+
+function Index() {
+  const { positions, loaded, add, remove } = usePositions();
+  const { data, isError } = useQuery({
+    queryKey: ["prices"],
+    queryFn: fetchPrices,
+    refetchInterval: (query) => REFRESH_MS[query.state.data?.source ?? "Pyth"],
+    retry: false,
+  });
+
+  const status = !data
+    ? isError
+      ? "Prices unavailable"
+      : "Connecting…"
+    : isError
+      ? "Delayed"
+      : "Live";
+
+  return (
+    <div className="relative min-h-screen overflow-x-clip">
+      <div aria-hidden className="bg-glow pointer-events-none fixed inset-0 -z-10" />
+
+      <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-6 px-4 py-5 sm:px-6 sm:py-8">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand text-primary-foreground">
+              <Radar className="size-5" />
+            </span>
+            <h1 className="text-lg font-bold tracking-tight sm:text-xl">Liquidation Radar</h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <ClientOnly fallback={<WalletPlaceholder />}>
+              <Suspense fallback={<WalletPlaceholder />}>
+                <WalletConnect />
+              </Suspense>
+            </ClientOnly>
+            <Button asChild className="rounded-full bg-brand font-semibold hover:opacity-90">
+              <a href="https://phoenix.trade" target="_blank" rel="noopener noreferrer">
+                Trade on Phoenix
+                <ArrowUpRight />
+              </a>
+            </Button>
+          </div>
+        </header>
+
+        <section aria-label="Live prices" className="glass grid gap-4 rounded-3xl p-4 sm:p-5">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
+            <span className="relative flex size-2">
+              {status === "Live" && (
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
+              )}
+              <span
+                className={cn(
+                  "relative inline-flex size-2 rounded-full",
+                  status === "Live" ? "bg-primary" : "bg-muted-foreground",
+                )}
+              />
+            </span>
+            <span className="font-semibold text-foreground">{status}</span>
+            {data && (
+              <span>
+                · {data.source} · updated {new Date(data.updatedAt).toLocaleTimeString()}
+              </span>
+            )}
+          </div>
+          <dl className="grid grid-cols-3 gap-3">
+            {ASSETS.map((asset) => (
+              <div key={asset} className="min-w-0">
+                <dt className="text-xs font-medium text-muted-foreground">{asset}</dt>
+                <dd className="truncate text-base font-bold tabular-nums sm:text-2xl">
+                  {data ? formatUsd(data.prices[asset]) : "—"}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <main className="grid flex-1 content-start items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+          <div className="lg:sticky lg:top-6">
+            <PositionForm prices={data?.prices} onAdd={add} />
+          </div>
+
+          <section aria-label="Positions" className="grid gap-4">
+            <h2 className="text-lg font-semibold">
+              Positions{" "}
+              <span className="text-sm font-medium text-muted-foreground">
+                ({positions.length})
+              </span>
+            </h2>
+            {loaded && positions.length === 0 ? (
+              <div className="glass rounded-3xl p-8 text-center">
+                <p className="font-semibold">No positions yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Add a position to see its PnL, liquidation price and risk in real time.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-4 xl:grid-cols-2">
+                {positions.map((position) => (
+                  <PositionCard
+                    key={position.id}
+                    position={position}
+                    price={data?.prices[position.asset]}
+                    onDelete={remove}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </main>
+
+        <footer className="pt-2 text-center text-xs text-muted-foreground">
+          Estimates use a simplified isolated-margin model. Exchange formulas differ.
+        </footer>
+      </div>
     </div>
   );
 }

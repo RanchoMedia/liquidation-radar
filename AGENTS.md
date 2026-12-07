@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- No backend: positions live in the browser's localStorage and prices are fetched in the browser. Why: the user asked for a client-only app.
+- Risk maths lives in `src/lib/risk.ts` as pure functions, tested in `src/test/risk.test.ts`. Why: one place for the formulas the cards and form share.
+- Wallet code stays in `src/components/WalletConnect.tsx`, loaded with `React.lazy` behind `<ClientOnly>`. Why: the Solana wallet libraries are browser-only and break server rendering.
+- Red, yellow and green (`--risk-*` tokens) are for liquidation risk only; use teal/violet for everything else, PnL and errors included. Why: user's design rule.
+- Pin `@solana/web3.js` to 1.x. Why: the wallet adapter packages require it as a peer.
