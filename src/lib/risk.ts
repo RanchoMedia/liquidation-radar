@@ -46,3 +46,8 @@ export function riskLevel(distancePct: number): RiskLevel {
   if (distancePct >= 8) return "warn";
   return "danger";
 }
+
+/** The price after a hypothetical move of `movePct` percent from the live price. */
+export function simulatedPrice(price: number, movePct: number): number {
+  return price * (1 + movePct / 100);
+}

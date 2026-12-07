@@ -10,6 +10,7 @@ import {
   pnlPercent,
   pnlUsd,
   riskLevel,
+  simulatedPrice,
   type Position,
   type RiskLevel,
 } from "@/lib/risk";
@@ -45,13 +46,32 @@ export function PositionCard({ position, price, onDelete }: Props) {
 
   const liq = liquidationPrice(side, entry, leverage);
   const simulating = move !== 0;
-  const mark = price === undefined ? undefined : price * (1 + move / 100);
 
-  const pnl = mark === undefined ? undefined : pnlUsd(side, entry, size, mark);
-  const pnlPct = mark === undefined ? undefined : pnlPercent(side, entry, leverage, mark);
-  const distance = mark === undefined ? undefined : distanceToLiquidation(side, mark, liq);
+  // Real numbers: always from the live price, never touched by the slider.
+  const pnl = price === undefined ? undefined : pnlUsd(side, entry, size, price);
+  const pnlPct = price === undefined ? undefined : pnlPercent(side, entry, leverage, price);
+  const distance = price === undefined ? undefined : distanceToLiquidation(side, price, liq);
   const risk = distance === undefined ? undefined : RISK[riskLevel(distance)];
   const liquidated = distance === 0;
+
+  // What-if numbers: only while the slider is off 0% and a live price exists.
+  const sim =
+    price === undefined || pnl === undefined || !simulating
+      ? undefined
+      : (() => {
+          const simPrice = simulatedPrice(price, move);
+          const simPnl = pnlUsd(side, entry, size, simPrice);
+          const simDistance = distanceToLiquidation(side, simPrice, liq);
+          return {
+            price: simPrice,
+            pnl: simPnl,
+            pnlPct: pnlPercent(side, entry, leverage, simPrice),
+            diff: simPnl - pnl,
+            distance: simDistance,
+            risk: RISK[riskLevel(simDistance)],
+            liquidated: simDistance === 0,
+          };
+        })();
 
   return (
     <article
@@ -89,58 +109,114 @@ export function PositionCard({ position, price, onDelete }: Props) {
         </Button>
       </header>
 
-      <div>
-        <p className="text-xs text-muted-foreground">{simulating ? "Simulated PnL" : "PnL"}</p>
-        <p className="flex flex-wrap items-baseline gap-x-3" data-testid="pnl">
-          <span
-            className={cn(
-              "text-3xl font-bold tabular-nums tracking-tight",
-              pnl !== undefined && (pnl >= 0 ? "text-primary" : "text-violet"),
-            )}
-          >
-            {pnl === undefined ? "—" : formatSignedUsd(pnl)}
-          </span>
-          {pnlPct !== undefined && (
-            <span className="text-sm font-semibold tabular-nums text-muted-foreground">
-              {formatSignedPct(pnlPct)} on margin
+      <div className="grid gap-3">
+        <div>
+          <p className="text-xs text-muted-foreground">Now</p>
+          <p className="flex flex-wrap items-baseline gap-x-3" data-testid="pnl">
+            <span
+              className={cn(
+                "text-3xl font-bold tabular-nums tracking-tight",
+                pnl !== undefined && (pnl >= 0 ? "text-primary" : "text-violet"),
+              )}
+            >
+              {pnl === undefined ? "—" : formatSignedUsd(pnl)}
             </span>
-          )}
-        </p>
+            {pnlPct !== undefined && (
+              <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                {formatSignedPct(pnlPct)} on margin
+              </span>
+            )}
+          </p>
+        </div>
+
+        {sim && (
+          <div
+            data-testid="what-if"
+            className="grid gap-1 rounded-2xl border border-dashed border-violet/60 bg-violet/10 p-4"
+          >
+            <p className="text-xs font-semibold uppercase tracking-wide text-violet">What if</p>
+            <p className="text-sm text-muted-foreground">
+              {asset} moves {formatSignedPct(move, 1)} to{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {formatUsd(sim.price)}
+              </span>
+            </p>
+            <p className="flex flex-wrap items-baseline gap-x-3" data-testid="what-if-pnl">
+              <span
+                className={cn(
+                  "text-xl font-bold tabular-nums tracking-tight",
+                  sim.pnl >= 0 ? "text-primary" : "text-violet",
+                )}
+              >
+                {formatSignedUsd(sim.pnl)}
+              </span>
+              <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+                {formatSignedPct(sim.pnlPct)} on margin
+              </span>
+            </p>
+            <p className="text-xs tabular-nums text-muted-foreground" data-testid="what-if-diff">
+              vs now: {formatSignedUsd(sim.diff)}
+            </p>
+          </div>
+        )}
       </div>
 
       <dl className="grid grid-cols-3 gap-3 rounded-2xl bg-secondary p-4">
         <Stat label="Entry" value={formatUsd(entry)} />
-        <Stat
-          label={simulating ? "Simulated" : "Current"}
-          value={mark === undefined ? "—" : formatUsd(mark)}
-        />
+        <Stat label="Current" value={price === undefined ? "—" : formatUsd(price)} />
         <Stat label="Liq. price" value={formatUsd(liq)} />
       </dl>
 
       <div className="grid gap-2">
-        <div className="flex items-baseline justify-between gap-2 text-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-sm">
           <span className="text-muted-foreground">Distance to liquidation</span>
-          <span className={cn("font-semibold tabular-nums", risk?.text)} data-testid="distance">
-            {distance === undefined || !risk
-              ? "—"
-              : liquidated
-                ? "Liquidated"
-                : `${distance.toFixed(1)}% · ${risk.label}`}
+          <span className="font-semibold tabular-nums" data-testid="distance">
+            {distance === undefined || !risk ? (
+              "—"
+            ) : (
+              <>
+                <span className={risk.text}>
+                  {sim && "Now "}
+                  {liquidated ? "Liquidated" : `${distance.toFixed(1)}%`}
+                  {!sim && !liquidated && ` · ${risk.label}`}
+                </span>
+                {sim && (
+                  <>
+                    <span className="text-muted-foreground"> · </span>
+                    <span className={sim.risk.text} data-testid="what-if-distance">
+                      {sim.liquidated
+                        ? "Liquidated in this scenario"
+                        : `What if ${sim.distance.toFixed(1)}% (${sim.risk.label})`}
+                    </span>
+                  </>
+                )}
+              </>
+            )}
           </span>
         </div>
-        <div
-          role="meter"
-          aria-label="Danger meter"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={distance === undefined ? 0 : Math.round(meterFill(distance))}
-          aria-valuetext={risk ? risk.label : "Waiting for price"}
-          className="h-2.5 overflow-hidden rounded-full bg-secondary"
-        >
-          {distance !== undefined && risk && (
-            <div
-              className={cn("h-full rounded-full transition-[width] duration-200", risk.bar)}
-              style={{ width: `${meterFill(distance)}%` }}
+        <div className="relative">
+          <div
+            role="meter"
+            aria-label="Danger meter"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={distance === undefined ? 0 : Math.round(meterFill(distance))}
+            aria-valuetext={risk ? risk.label : "Waiting for price"}
+            className="h-2.5 overflow-hidden rounded-full bg-secondary"
+          >
+            {distance !== undefined && risk && (
+              <div
+                className={cn("h-full rounded-full transition-[width] duration-200", risk.bar)}
+                style={{ width: `${meterFill(distance)}%` }}
+              />
+            )}
+          </div>
+          {sim && (
+            <span
+              aria-hidden
+              data-testid="what-if-marker"
+              className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground transition-[left] duration-200"
+              style={{ left: `${meterFill(sim.distance)}%` }}
             />
           )}
         </div>

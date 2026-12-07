@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { distanceToLiquidation, liquidationPrice, pnlPercent, pnlUsd, riskLevel } from "@/lib/risk";
+import {
+  distanceToLiquidation,
+  liquidationPrice,
+  pnlPercent,
+  pnlUsd,
+  riskLevel,
+  simulatedPrice,
+} from "@/lib/risk";
 
 describe("risk model", () => {
   it("long liquidation = entry * (1 - 1/leverage + 0.005)", () => {
@@ -29,5 +36,11 @@ describe("risk model", () => {
     expect(riskLevel(20)).toBe("warn");
     expect(riskLevel(8)).toBe("warn");
     expect(riskLevel(7.9)).toBe("danger");
+  });
+
+  it("what-if price = live price * (1 + move / 100)", () => {
+    expect(simulatedPrice(59.4, 10)).toBeCloseTo(65.34);
+    expect(simulatedPrice(100, -30)).toBeCloseTo(70);
+    expect(simulatedPrice(100, 0)).toBe(100);
   });
 });
