@@ -73,6 +73,11 @@ export function PositionCard({ position, price, onDelete }: Props) {
           };
         })();
 
+  // While simulating, the bar itself shows the scenario; a tick marks the real position.
+  const shownDistance = sim ? sim.distance : distance;
+  const shownRisk = sim ? sim.risk : risk;
+  const nowFill = distance === undefined ? 0 : meterFill(distance);
+
   return (
     <article
       className="glass grid gap-5 rounded-3xl p-5 sm:p-6"
@@ -194,30 +199,49 @@ export function PositionCard({ position, price, onDelete }: Props) {
             )}
           </span>
         </div>
-        <div className="relative">
+        <div className={cn("relative", sim && "pb-4")}>
           <div
             role="meter"
             aria-label="Danger meter"
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={distance === undefined ? 0 : Math.round(meterFill(distance))}
-            aria-valuetext={risk ? risk.label : "Waiting for price"}
+            aria-valuenow={shownDistance === undefined ? 0 : Math.round(meterFill(shownDistance))}
+            aria-valuetext={
+              shownRisk
+                ? sim
+                  ? `What if: ${shownRisk.label}`
+                  : shownRisk.label
+                : "Waiting for price"
+            }
             className="h-2.5 overflow-hidden rounded-full bg-secondary"
           >
-            {distance !== undefined && risk && (
+            {shownDistance !== undefined && shownRisk && (
               <div
-                className={cn("h-full rounded-full transition-[width] duration-200", risk.bar)}
-                style={{ width: `${meterFill(distance)}%` }}
+                data-testid="meter-fill"
+                className={cn(
+                  "h-full rounded-full transition-[width,background-color] duration-200",
+                  shownRisk.bar,
+                )}
+                style={{ width: `${meterFill(shownDistance)}%` }}
               />
             )}
           </div>
-          {sim && (
+          {sim && distance !== undefined && (
             <span
-              aria-hidden
-              data-testid="what-if-marker"
-              className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground transition-[left] duration-200"
-              style={{ left: `${meterFill(sim.distance)}%` }}
-            />
+              data-testid="now-marker"
+              title="Now: where the bar is without the what-if"
+              className="pointer-events-none absolute -top-1 h-4.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+              style={{ left: `${nowFill}%` }}
+            >
+              <span
+                className={cn(
+                  "absolute top-full mt-0.5 text-[0.625rem] leading-none font-semibold text-muted-foreground",
+                  nowFill > 90 ? "right-0" : nowFill < 10 ? "left-0" : "left-1/2 -translate-x-1/2",
+                )}
+              >
+                Now
+              </span>
+            </span>
           )}
         </div>
       </div>

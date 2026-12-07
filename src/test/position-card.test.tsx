@@ -61,12 +61,12 @@ describe("PositionCard what-if", () => {
     move("ArrowLeft", 20); // −10% → $94.50, 4.2% from liquidation
 
     expect(screen.getByTestId("distance").textContent).toBe("Now 13.8% · What if 4.2% (Danger)");
-    expect(screen.getByTestId("what-if-marker")).toBeInTheDocument();
+    expect(screen.getByTestId("now-marker")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
 
     expect(screen.queryByTestId("what-if")).toBeNull();
-    expect(screen.queryByTestId("what-if-marker")).toBeNull();
+    expect(screen.queryByTestId("now-marker")).toBeNull();
     expect(screen.getByTestId("distance").textContent).toBe("13.8% · Caution");
   });
 
@@ -76,5 +76,30 @@ describe("PositionCard what-if", () => {
 
     expect(screen.getByTestId("what-if-distance").textContent).toBe("Liquidated in this scenario");
     expect(screen.getByTestId("pnl").textContent).toBe("+$50.00+50.00% on margin");
+  });
+
+  it("fills the meter and turns it red at -30%, shrinks it and turns it green at +30%", () => {
+    const { move } = renderCard();
+    const meter = screen.getByRole("meter", { name: "Danger meter" });
+    const fill = () => screen.getByTestId("meter-fill");
+
+    // Real: 13.8% from liquidation → yellow, 65% full.
+    expect(meter).toHaveAttribute("aria-valuenow", "65");
+    expect(fill()).toHaveClass("bg-risk-warn");
+
+    move("ArrowLeft", 60); // −30% → $73.50, liquidated in the scenario
+    expect(meter).toHaveAttribute("aria-valuenow", "100");
+    expect(fill()).toHaveClass("bg-risk-danger");
+    expect(fill()).not.toHaveClass("bg-risk-warn");
+    // The tick stays on the real position.
+    expect(screen.getByTestId("now-marker").style.left).toMatch(/^65\.4/);
+
+    move("ArrowRight", 120); // +30% → $136.50, 33.7% from liquidation
+    expect(meter).toHaveAttribute("aria-valuenow", "16");
+    expect(fill()).toHaveClass("bg-risk-safe");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(meter).toHaveAttribute("aria-valuenow", "65");
+    expect(fill()).toHaveClass("bg-risk-warn");
   });
 });
