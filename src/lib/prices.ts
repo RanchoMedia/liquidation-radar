@@ -1,7 +1,9 @@
 import type { Asset } from "./risk";
 
 export type Prices = Record<Asset, number>;
-export type PriceSource = "Pyth" | "CoinGecko";
+/** Sources read by polling; Phoenix streams over a socket instead (see phoenix.ts). */
+export type PolledSource = "Pyth" | "CoinGecko";
+export type PriceSource = PolledSource | "Phoenix";
 
 export interface PriceSnapshot {
   prices: Prices;
@@ -67,7 +69,7 @@ async function fetchCoinGecko(): Promise<Prices> {
 }
 
 /** Pyth Hermes first, CoinGecko when Pyth fails. */
-export async function fetchPrices(): Promise<PriceSnapshot> {
+export async function fetchPrices(): Promise<PriceSnapshot & { source: PolledSource }> {
   if (Date.now() >= pythBlockedUntil) {
     try {
       return { prices: await fetchPyth(), source: "Pyth", updatedAt: Date.now() };
@@ -79,4 +81,4 @@ export async function fetchPrices(): Promise<PriceSnapshot> {
 }
 
 /** Pyth updates constantly; CoinGecko's free tier is slower and rate-limited. */
-export const REFRESH_MS: Record<PriceSource, number> = { Pyth: 5_000, CoinGecko: 15_000 };
+export const REFRESH_MS: Record<PolledSource, number> = { Pyth: 5_000, CoinGecko: 15_000 };

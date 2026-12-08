@@ -7,6 +7,7 @@ import { PositionCard } from "@/components/PositionCard";
 import { PositionForm } from "@/components/PositionForm";
 import { WalletBoundary } from "@/components/WalletBoundary";
 import { Button } from "@/components/ui/button";
+import { usePhoenixPrices } from "@/hooks/use-phoenix-prices";
 import { buildExamplePositions } from "@/lib/examples";
 import { formatUsd } from "@/lib/format";
 import { createId } from "@/lib/id";
@@ -122,12 +123,21 @@ function WalletPlaceholder() {
 
 function Index() {
   const { positions, loaded, saved, add, remove, loadExamples, clearExamples } = usePositions();
-  const { data, isError } = useQuery({
+  // Phoenix streams prices; polling only runs while Phoenix is down.
+  const phoenix = usePhoenixPrices();
+  const { data: polled, isError } = useQuery({
     queryKey: ["prices"],
     queryFn: fetchPrices,
     refetchInterval: (query) => REFRESH_MS[query.state.data?.source ?? "Pyth"],
     retry: false,
+    enabled: phoenix.state === "down",
   });
+  // While Phoenix is down, show whichever prices are newest until polling catches up.
+  const data =
+    phoenix.state === "live" || !polled || (phoenix.snapshot?.updatedAt ?? 0) > polled.updatedAt
+      ? phoenix.snapshot
+      : polled;
+  const fresh = phoenix.state === "live" || (data === polled && !isError);
 
   const prices = data?.prices;
   const loadExamplesButton = (
@@ -142,9 +152,9 @@ function Index() {
     ? isError
       ? "Prices unavailable"
       : "Connecting…"
-    : isError
-      ? "Delayed"
-      : "Live";
+    : fresh
+      ? "Live"
+      : "Delayed";
 
   return (
     <div className="relative min-h-screen overflow-x-clip">
