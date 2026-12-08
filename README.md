@@ -27,5 +27,7 @@ The whole project was built during this hackathon (started Dec 7, 2026). Built w
 - Positions are entered by hand. Importing real Phoenix positions from a connected wallet is the next step.
 
 ## Run locally
+```
 npm install
 npm run dev
+```
