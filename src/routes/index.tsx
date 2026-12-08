@@ -1,15 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
-import { ArrowUpRight, Radar, Wallet } from "lucide-react";
+import { ArrowUpRight, Radar, Sparkles, Wallet } from "lucide-react";
 import { Suspense, lazy, useEffect, useState } from "react";
 
 import { PositionCard } from "@/components/PositionCard";
 import { PositionForm } from "@/components/PositionForm";
 import { WalletBoundary } from "@/components/WalletBoundary";
 import { Button } from "@/components/ui/button";
+import { buildExamplePositions } from "@/lib/examples";
 import { formatUsd } from "@/lib/format";
 import { createId } from "@/lib/id";
-import { REFRESH_MS, fetchPrices } from "@/lib/prices";
+import { REFRESH_MS, fetchPrices, type Prices } from "@/lib/prices";
 import { ASSETS, type Position } from "@/lib/risk";
 import { readStorage, writeStorage } from "@/lib/storage";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,8 @@ function isPosition(value: unknown): value is Position {
     (p["side"] === "long" || p["side"] === "short") &&
     typeof p["entry"] === "number" &&
     typeof p["size"] === "number" &&
-    typeof p["leverage"] === "number"
+    typeof p["leverage"] === "number" &&
+    (p["example"] === undefined || p["example"] === true)
   );
 }
 
@@ -76,7 +78,32 @@ function usePositions() {
     add: (position: Omit<Position, "id">) =>
       setPositions((current) => [{ ...position, id: createId() }, ...current]),
     remove: (id: string) => setPositions((current) => current.filter((p) => p.id !== id)),
+    /** Replaces any earlier examples, so pressing the button twice never duplicates them. */
+    loadExamples: (prices: Prices) =>
+      setPositions((current) => [
+        ...buildExamplePositions(prices).map((p) => ({ ...p, id: createId() })),
+        ...current.filter((p) => !p.example),
+      ]),
+    clearExamples: () => setPositions((current) => current.filter((p) => !p.example)),
   };
+}
+
+function LoadExamplesButton({ ready, onLoad }: { ready: boolean; onLoad: () => void }) {
+  return (
+    <span className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+      <Button
+        variant="outline"
+        size="sm"
+        className="rounded-full"
+        disabled={!ready}
+        onClick={onLoad}
+      >
+        <Sparkles />
+        Load example positions
+      </Button>
+      {!ready && <span className="text-xs text-muted-foreground">Waiting for prices...</span>}
+    </span>
+  );
 }
 
 function WalletPlaceholder() {
@@ -94,13 +121,22 @@ function WalletPlaceholder() {
 }
 
 function Index() {
-  const { positions, loaded, saved, add, remove } = usePositions();
+  const { positions, loaded, saved, add, remove, loadExamples, clearExamples } = usePositions();
   const { data, isError } = useQuery({
     queryKey: ["prices"],
     queryFn: fetchPrices,
     refetchInterval: (query) => REFRESH_MS[query.state.data?.source ?? "Pyth"],
     retry: false,
   });
+
+  const prices = data?.prices;
+  const loadExamplesButton = (
+    <LoadExamplesButton
+      ready={prices !== undefined}
+      onLoad={() => prices && loadExamples(prices)}
+    />
+  );
+  const hasExamples = positions.some((p) => p.example);
 
   const status = !data
     ? isError
@@ -177,12 +213,27 @@ function Index() {
           </div>
 
           <section aria-label="Positions" className="grid gap-4">
-            <h2 className="text-lg font-semibold">
-              Positions{" "}
-              <span className="text-sm font-medium text-muted-foreground">
-                ({positions.length})
-              </span>
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <h2 className="text-lg font-semibold">
+                Positions{" "}
+                <span className="text-sm font-medium text-muted-foreground">
+                  ({positions.length})
+                </span>
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                {loadExamplesButton}
+                {hasExamples && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="rounded-full text-muted-foreground hover:text-foreground"
+                    onClick={clearExamples}
+                  >
+                    Clear examples
+                  </Button>
+                )}
+              </div>
+            </div>
             {!saved && (
               <p role="alert" className="glass rounded-2xl px-4 py-3 text-sm text-muted-foreground">
                 This browser is blocking storage, so positions will be lost when you close or reload
@@ -195,6 +246,7 @@ function Index() {
                 <p className="mt-1 text-sm text-muted-foreground">
                   Add a position to see its PnL, liquidation price and risk in real time.
                 </p>
+                <div className="mt-4 flex justify-center">{loadExamplesButton}</div>
               </div>
             ) : (
               <div className="grid gap-4 xl:grid-cols-2">

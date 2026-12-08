@@ -11,6 +11,8 @@ export interface Position {
   /** Notional position size in USD. */
   size: number;
   leverage: number;
+  /** Set on demo positions added by "Load example positions". */
+  example?: true;
 }
 
 export const MIN_LEVERAGE = 1;

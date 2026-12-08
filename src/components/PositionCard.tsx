@@ -89,7 +89,14 @@ export function PositionCard({ position, price, onDelete }: Props) {
             {asset}
           </span>
           <div className="min-w-0">
-            <h3 className="truncate font-semibold">{asset}-PERP</h3>
+            <h3 className="flex items-center gap-2 font-semibold">
+              <span className="truncate">{asset}-PERP</span>
+              {position.example && (
+                <span className="shrink-0 rounded-full border border-violet/60 bg-violet/10 px-2 py-0.5 text-[0.625rem] leading-none font-semibold tracking-wide text-violet uppercase">
+                  Example
+                </span>
+              )}
+            </h3>
             <p className="text-xs text-muted-foreground">
               <span
                 className={cn(
