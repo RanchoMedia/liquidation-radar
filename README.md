@@ -1,44 +1,31 @@
 # Liquidation Radar
 
-Build a web app called "Liquidation Radar", a risk dashboard for Solana perps traders.
+A risk dashboard for Solana perps traders. Add a position and see how close you are to liquidation, then drag a slider to test a price crash before it happens.
 
-CORE FEATURES
-1. Add-position form: asset (SOL, BTC, ETH), side (long/short), entry price, position size in USD, leverage (1x to 50x).
-2. Live prices: fetch SOL, BTC and ETH prices from the Pyth Hermes REST API and refresh every 5 seconds. If that fails, fall back to the CoinGecko free simple-price endpoint. Show a small "live" indicator with the last-updated time.
-3. Position cards. For each saved position, show:
-   - Current PnL in USD and %
-   - Estimated liquidation price: long = entry * (1 - 1/leverage + 0.005), short = entry * (1 + 1/leverage - 0.005)
-   - Distance to liquidation as a %
-   - A danger meter bar: green when distance is above 20%, yellow from 8 to 20%, red below 8%
-4. What-if slider on each card: drag to simulate a price move from -30% to +30% and see PnL and risk update instantly.
-5. Wallet connect: add Solana wallet adapter with Phantom and Solflare. Show the shortened address when connected. The wallet is for identity only, no transactions.
-6. A "Trade on Phoenix" button linking to https://phoenix.trade
-7. Save positions in localStorage, with a delete button on each card.
-8. Footer note: "Estimates use a simplified isolated-margin model. Exchange formulas differ."
+Live demo: https://solana-liquidation-radar.lovable.app
 
-DESIGN
-Dark, modern, glassmorphic: frosted-glass cards, soft teal-to-violet gradient glow in the background, rounded corners, clean sans-serif type. Mobile-first and responsive. Use the red, yellow, green danger colors for risk only.
+## The problem
+Perps traders watch PnL but often miss how close they are to liquidation, especially at high leverage. Exchange screens show the numbers, but they don't let you ask "what if SOL drops 15%?" quickly.
 
-TECH
-React + TypeScript + Tailwind. Keep the code simple and clean, with no backend.
+## What it does
+- Live SOL, BTC and ETH mark prices from Phoenix's public WebSocket, with CoinGecko as a fallback
+- Position cards with PnL, estimated liquidation price and distance to liquidation
+- Danger meter: green above 20% distance, yellow from 8 to 20%, red below 8%
+- What-if slider (-30% to +30%): your real numbers stay fixed while a separate block shows the simulated PnL and risk
+- "Load example positions" button to see all risk levels instantly
+- Phantom and Solflare wallet connect (identity only, never asks for a transaction)
+- Positions are saved in your browser, no account needed
 
-This project was built with [Lovable](https://lovable.dev).
+## Why Solana
+Prices come straight from Phoenix, a Solana perps exchange, and the wallet flow uses the standard Solana wallet adapter.
 
-## Build with Lovable
+## Built during the hackathon
+The whole project was built during this hackathon (started Dec 7, 2026). Built with Lovable and Claude, using React, TypeScript, Tailwind, and the open-source Solana wallet adapter.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/db594da9-bc38-4eed-9fa8-760a95a2608d).
+## Limits
+- Liquidation prices use a simplified isolated-margin model. Exchange formulas differ, so treat them as estimates.
+- Positions are entered by hand. Importing real Phoenix positions from a connected wallet is the next step.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+## Run locally
+npm install
 npm run dev
-```
